@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { fetchAthlete, fetchRankings } from "../lib/espn";
 import type { Athlete, PlayerRef, RankingRow, Tour, Tournament } from "../lib/types";
 import { tierInfo } from "../lib/season";
+import { Avatar } from "./Avatar";
+import { ChevronRight, ExternalLink } from "./Icons";
 
 interface Props {
   tour: Tour;
@@ -15,12 +17,10 @@ interface Props {
 export function PlayerProfile({ tour, id, known, titles, onTournament }: Props) {
   const [a, setA] = useState<Athlete | null>(null);
   const [rank, setRank] = useState<RankingRow | null | undefined>(undefined);
-  const [imgOk, setImgOk] = useState(true);
 
   useEffect(() => {
     setA(null);
     setRank(undefined);
-    setImgOk(true);
     fetchAthlete(tour, id).then(setA).catch(() => setA(null));
     fetchRankings(tour)
       .then((r) => setRank(r.get(id) ?? null))
@@ -28,85 +28,87 @@ export function PlayerProfile({ tour, id, known, titles, onTournament }: Props) 
   }, [tour, id]);
 
   const name = a?.name ?? known?.name ?? "Player";
-  const flag = known?.flag;
-  const headshot = `https://a.espncdn.com/i/headshots/tennis/players/full/${id}.png`;
-  const initials = name
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("");
+  const facts: [string, string][] = [];
+  if (a?.age != null) facts.push(["Age", `${a.age}`]);
+  if (a?.dob) facts.push(["Born", fmtDob(a.dob)]);
+  if (a?.birthPlace) facts.push(["Birthplace", a.birthPlace]);
+  if (a?.height) facts.push(["Height", a.height]);
+  if (a?.hand) facts.push(["Plays", `${a.hand}-handed`]);
+  if (a?.turnedPro) facts.push(["Turned Pro", String(a.turnedPro)]);
 
   return (
     <div className="profile">
-      <div className={`profile-hero ${tour}`}>
-        {imgOk ? (
-          <img className="headshot" src={headshot} alt={name} onError={() => setImgOk(false)} />
-        ) : (
-          <div className="headshot initials">{initials}</div>
+      <div className="profile-hero">
+        <Avatar id={id} name={name} size={104} />
+        <h2 className="large-title">{name}</h2>
+        {known?.country && (
+          <p className="secondary country">
+            {known.flag && <img className="flag" src={known.flag} alt="" />}
+            {known.country}
+          </p>
         )}
-        <div>
-          <h3>
-            {flag && <img className="flag big" src={flag} alt={known?.country} />} {name}
-          </h3>
-          <div className="profile-rank">
-            {rank === undefined ? (
-              <span className="muted">Loading ranking…</span>
-            ) : rank ? (
-              <>
-                <strong>#{rank.rank}</strong> {tour.toUpperCase()} ranking ·{" "}
-                {rank.points.toLocaleString()} pts
-              </>
-            ) : (
-              <span className="muted">Outside the top 150</span>
-            )}
-          </div>
-          {known?.country && <div className="muted small">{known.country}</div>}
-        </div>
       </div>
 
-      <dl className="facts">
-        {a?.age != null && (
-          <Fact label="Age" value={`${a.age}${a.dob ? ` (born ${fmtDob(a.dob)})` : ""}`} />
-        )}
-        {a?.birthPlace && <Fact label="Birthplace" value={a.birthPlace} />}
-        {a?.height && <Fact label="Height" value={a.height} />}
-        {a?.hand && <Fact label="Plays" value={`${a.hand}-handed`} />}
-        {a?.turnedPro && <Fact label="Turned pro" value={String(a.turnedPro)} />}
-        <Fact label="Titles this season" value={String(titles.length)} />
-      </dl>
+      <div className="stats">
+        <Stat label="Ranking" value={rank === undefined ? "…" : rank ? `#${rank.rank}` : "—"} accent />
+        <Stat label="Points" value={rank === undefined ? "…" : rank ? rank.points.toLocaleString() : "—"} />
+        <Stat label="Titles" value={String(titles.length)} />
+      </div>
+
+      {facts.length > 0 && (
+        <section className="section">
+          <h3 className="section-title">Profile</h3>
+          <dl className="group facts">
+            {facts.map(([k, v]) => (
+              <div className="fact" key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       {titles.length > 0 && (
-        <ul className="titles">
-          {titles.map((t) => (
-            <li key={t.eventId}>
-              <button onClick={() => onTournament(t)}>
-                <span className="dot" style={{ background: tierInfo(t.tier).color }} />
-                <span className="t-name">{t.name}</span>
-                <span className="muted small">{tierInfo(t.tier).label(tour)}</span>
+        <section className="section">
+          <h3 className="section-title">Titles This Season</h3>
+          <div className="group">
+            {titles.map((t) => (
+              <button className="row" key={t.eventId} onClick={() => onTournament(t)}>
+                <span className="row-leading">
+                  <span className="tier-dot" style={{ background: tierInfo(t.tier).color }} />
+                </span>
+                <span className="row-text">
+                  <span className="row-title">{t.name}</span>
+                  <span className="row-subtitle">
+                    {tierInfo(t.tier).label(tour)} · {t.city}
+                  </span>
+                </span>
+                <ChevronRight className="chevron" />
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
+        </section>
       )}
 
       {a?.espnUrl && (
-        <a className="ext" href={a.espnUrl} target="_blank" rel="noreferrer">
-          Full player card on ESPN ↗
+        <a className="text-link" href={a.espnUrl} target="_blank" rel="noreferrer">
+          Full career stats on ESPN <ExternalLink />
         </a>
       )}
     </div>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
-    <>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </>
+    <div className="stat">
+      <span className={`stat-value ${accent ? "accent" : ""}`}>{value}</span>
+      <span className="stat-label">{label}</span>
+    </div>
   );
 }
 
 function fmtDob(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 }
