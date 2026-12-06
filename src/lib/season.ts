@@ -7,18 +7,19 @@ export async function loadSeason(year: number): Promise<Season> {
 }
 
 export const TIERS: { id: Tier; label: (t: Tour) => string; color: string; r: number }[] = [
-  { id: "GS", label: () => "Grand Slam", color: "#f5c542", r: 9 },
-  { id: "FINALS", label: () => "Finals", color: "#ff6b6b", r: 8.5 },
-  { id: "1000", label: (t) => (t === "atp" ? "Masters 1000" : "WTA 1000"), color: "#4fd1c5", r: 7 },
-  { id: "500", label: (t) => `${t.toUpperCase()} 500`, color: "#b18cff", r: 5.5 },
-  { id: "250", label: (t) => `${t.toUpperCase()} 250`, color: "#8aa4c8", r: 4.5 },
+  // Apple system colours: legible on light and dark backgrounds alike.
+  { id: "GS", label: () => "Grand Slam", color: "#FF9F0A", r: 8 },
+  { id: "FINALS", label: () => "Finals", color: "#FF375F", r: 7.5 },
+  { id: "1000", label: (t) => (t === "atp" ? "Masters 1000" : "WTA 1000"), color: "#30B0C7", r: 6 },
+  { id: "500", label: (t) => `${t.toUpperCase()} 500`, color: "#5E5CE6", r: 5 },
+  { id: "250", label: (t) => `${t.toUpperCase()} 250`, color: "#8E8E93", r: 4 },
 ];
 export const tierInfo = (t: Tier) => TIERS.find((x) => x.id === t)!;
 
 export const SURFACE_COLOR: Record<string, string> = {
-  Hard: "#3d8bfd",
-  Clay: "#e0703a",
-  Grass: "#4caf50",
+  Hard: "#007AFF",
+  Clay: "#D9622B",
+  Grass: "#34C759",
 };
 
 /** Status of a tournament as seen from `asOf`. */

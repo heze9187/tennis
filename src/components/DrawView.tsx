@@ -43,10 +43,10 @@ export function DrawView({ tour, tournament, asOf, live, onPlayer }: Props) {
     // asOf identity changes often while scrubbing; key on its day only.
   }, [tour, tournament.eventId, day, live, asOf?.toDateString()]);
 
-  if (error) return <p className="muted pad">{error}</p>;
-  if (!draw) return <p className="muted pad">Loading draw…</p>;
+  if (error) return <p className="draw-empty">{error}</p>;
+  if (!draw) return <p className="draw-empty">Loading draw…</p>;
   if (!draw.rounds.length && !draw.groupStage.length)
-    return <p className="muted pad">The singles draw has not been published yet.</p>;
+    return <p className="draw-empty">The singles draw has not been published yet.</p>;
 
   // Big draws default to the last-16 onward; the chips reveal earlier rounds.
   const defaultStart = Math.max(0, draw.rounds.length - 4);
@@ -57,7 +57,7 @@ export function DrawView({ tour, tournament, asOf, live, onPlayer }: Props) {
     <div className="draw">
       <div className="draw-toolbar">
         {draw.rounds.length > 1 && (
-          <div className="chips" role="group" aria-label="First round shown">
+          <div className="round-picker" role="group" aria-label="First round shown">
             {draw.rounds.map((r, i) => (
               <button key={r.name} className={i === from ? "on" : ""} onClick={() => setStartRound(i)}>
                 {shortRound(r.name, r.matches.length)}
@@ -65,15 +65,16 @@ export function DrawView({ tour, tournament, asOf, live, onPlayer }: Props) {
             ))}
           </div>
         )}
-        <span className="muted small">
+        <span className="draw-status">
           {live ? (
             <>
-              <span className="live-tag">LIVE</span> refreshes every 30s · updated{" "}
-              {new Date(draw.fetchedAt).toLocaleTimeString()}
+              <span className="live-dot" /> Updated {new Date(draw.fetchedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
             </>
           ) : asOf ? (
-            <>Draw as of {asOf.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</>
-          ) : null}
+            <>As of {asOf.toLocaleDateString(undefined, { month: "long", day: "numeric", timeZone: "UTC" })}</>
+          ) : (
+            "Final results"
+          )}
         </span>
       </div>
 
@@ -133,7 +134,7 @@ export function MatchCard({ match, onPlayer }: { match: Match; onPlayer: (id: st
       <SideRow side={match.sides[1]} onPlayer={onPlayer} live={match.state === "in"} />
       <div className="match-meta">
         {match.state === "in" ? (
-          <span className="live-tag">LIVE</span>
+          <span className="badge-live">LIVE</span>
         ) : match.state === "pre" ? (
           <span>
             {when.toLocaleDateString(undefined, { month: "short", day: "numeric" })}{" "}
