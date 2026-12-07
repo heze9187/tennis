@@ -93,5 +93,5 @@ export interface RankingRow {
   rank: number;
   points: number;
   athleteId: string;
-  name: string;
+  name?: string;
 }

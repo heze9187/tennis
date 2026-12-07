@@ -240,18 +240,31 @@ export const headshotUrl = (id: string) => `${HEADSHOT}/${id}.png`;
 
 const rankingCache = new Map<Tour, Promise<Map<string, RankingRow>>>();
 
+/** Core API `$ref`s come back as http://, which a page served over https cannot load. */
+const httpsRef = (ref: string) => ref.replace(/^http:/, "https:");
+
+/**
+ * Current singles rankings from the core API. The site API's /rankings endpoint
+ * sends its CORS header twice, so browsers reject it; the core API sends it once.
+ * The index lists the latest ranking week as a `$ref`; each rank names its athlete
+ * only by `$ref`, so the id is read from that URL.
+ */
 export function fetchRankings(tour: Tour): Promise<Map<string, RankingRow>> {
   if (!rankingCache.has(tour)) {
     rankingCache.set(
       tour,
-      getJson(`${SITE}/${tour}/rankings`).then((d: any) => {
+      (async () => {
+        const index = await getJson(`${CORE}/${tour}/rankings`);
+        const ref = index.items?.[0]?.$ref;
+        if (!ref) throw new Error("ESPN has no rankings for this tour.");
+        const d = await getJson(httpsRef(ref));
         const rows = new Map<string, RankingRow>();
-        for (const r of d.rankings?.[0]?.ranks ?? []) {
-          const id = String(r.athlete?.id);
-          rows.set(id, { rank: r.current, points: r.points, athleteId: id, name: r.athlete?.displayName });
+        for (const r of d.ranks ?? []) {
+          const id = /\/athletes\/(\d+)/.exec(r.athlete?.$ref ?? "")?.[1];
+          if (id) rows.set(id, { rank: r.current, points: r.points, athleteId: id });
         }
         return rows;
-      }),
+      })(),
     );
     rankingCache.get(tour)!.catch(() => rankingCache.delete(tour));
   }
