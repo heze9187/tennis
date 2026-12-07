@@ -291,7 +291,7 @@ img { display: block; }
 .profile-hero .avatar { margin-bottom: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
 .country { display: flex; align-items: center; gap: 6px; }
 .flag { width: 20px; height: 14px; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.15); }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card); border-radius: var(--radius-m); margin-top: 18px; box-shadow: var(--shadow-card); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card); border-radius: var(--radius-m); margin-top: 18px; box-shadow: var(--shadow-card); }
 .stat { display: grid; justify-items: center; padding: 14px 4px; gap: 2px; }
 .stat + .stat { border-left: 0.5px solid var(--separator); }
 .stat-value { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
