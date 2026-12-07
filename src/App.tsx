@@ -3,8 +3,9 @@ import { WorldMap } from "./components/WorldMap";
 import { DrawView } from "./components/DrawView";
 import { PlayerProfile } from "./components/PlayerProfile";
 import { Avatar } from "./components/Avatar";
+import { Marker } from "./components/Marker";
 import { Calendar, ChevronLeft, ChevronRight, Close, Court, People } from "./components/Icons";
-import { fmtRange, loadSeason, statusAt, tierInfo, titlesBy, SURFACE_COLOR } from "./lib/season";
+import { fmtRange, loadSeason, statusAt, tierInfo, titlesBy, playerColors, OTHER_COLOR, SURFACE_COLOR } from "./lib/season";
 import type { PlayerRef, Season, Status, Tour, Tournament } from "./lib/types";
 
 const YEAR = 2026;
@@ -48,6 +49,9 @@ export default function App() {
     [season, tour, asOf],
   );
   const titles = useMemo(() => titlesBy(tournaments, asOf), [tournaments, asOf]);
+  // Colours follow the whole season, not the timeline, so they stay put while dragging.
+  const players = useMemo(() => playerColors((season?.tours[tour] ?? []).filter((t) => t.found)), [season, tour]);
+  const colorOf = (id: string) => players.find((p) => p.id === id)?.color ?? OTHER_COLOR;
 
   const view = stack.at(-1)!;
   const selected = view.kind === "tournament" ? tournaments.find((t) => t.eventId === view.eventId) ?? null : null;
@@ -87,6 +91,8 @@ export default function App() {
           selected={selected?.eventId ?? null}
           onSelect={openTournament}
           insets={insets}
+          players={players}
+          focusPlayer={view.kind === "player" ? view.id : null}
         />
       ) : (
         <div className="map-wrap map-loading">{error ?? "Loading the season…"}</div>
@@ -124,6 +130,7 @@ export default function App() {
               id={view.id}
               known={playerRef(view.id)}
               titles={titles.get(view.id) ?? []}
+              color={colorOf(view.id)}
               onTournament={openTournament}
             />
           ) : selected ? (
@@ -135,7 +142,7 @@ export default function App() {
               titleCount={(id) => titles.get(id)?.length ?? 0}
             />
           ) : (
-            <Home tour={tour} tournaments={tournaments} onOpen={openTournament} onPlayer={openPlayer} />
+            <Home tour={tour} tournaments={tournaments} onOpen={openTournament} onPlayer={openPlayer} colorOf={colorOf} />
           )}
         </div>
       </aside>
@@ -259,7 +266,6 @@ function Row({
   );
 }
 
-const TierDot = ({ t }: { t: Tournament }) => <span className="tier-dot" style={{ background: tierInfo(t.tier).color }} />;
 
 /* ---------------- home ---------------- */
 
@@ -268,11 +274,13 @@ function Home({
   tournaments,
   onOpen,
   onPlayer,
+  colorOf,
 }: {
   tour: Tour;
   tournaments: T[];
   onOpen: (t: Tournament) => void;
   onPlayer: (id: string) => void;
+  colorOf: (id: string) => string;
 }) {
   const live = tournaments.filter((t) => t.status === "live");
   const upcoming = tournaments
@@ -323,7 +331,7 @@ function Home({
             <Row
               key={t.eventId}
               onClick={() => onOpen(t)}
-              leading={<TierDot t={t} />}
+              leading={<Marker tier={t.tier} color={null} />}
               title={t.name}
               subtitle={`${t.city} · ${tierInfo(t.tier).label(tour)}`}
               trailing={<span className="secondary">{fmtDay(t.mainDrawStart)}</span>}
@@ -342,7 +350,7 @@ function Home({
               title={t.champion!.name}
               subtitle={
                 <>
-                  <TierDot t={t} /> {t.name}
+                  <Marker tier={t.tier} color={colorOf(t.champion!.id)} /> {t.name}
                 </>
               }
             />

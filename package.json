@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "season": "node scripts/build-season.mjs"
+    "season": "node scripts/build-season.mjs",
+    "photos": "node scripts/build-photos.mjs"
   },
   "dependencies": {
     "d3-geo": "^3.1.2",

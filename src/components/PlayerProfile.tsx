@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchAthlete, fetchRankings } from "../lib/espn";
 import type { Athlete, PlayerRef, RankingRow, Tour, Tournament } from "../lib/types";
 import { tierInfo } from "../lib/season";
+import { Marker } from "./Marker";
 import { Avatar } from "./Avatar";
 import { ChevronRight, ExternalLink } from "./Icons";
 
@@ -11,10 +12,12 @@ interface Props {
   /** what we already know from the season file (name, flag) */
   known?: PlayerRef | null;
   titles: Tournament[];
+  /** The player's colour on the map. */
+  color: string;
   onTournament: (t: Tournament) => void;
 }
 
-export function PlayerProfile({ tour, id, known, titles, onTournament }: Props) {
+export function PlayerProfile({ tour, id, known, titles, color, onTournament }: Props) {
   const [a, setA] = useState<Athlete | null>(null);
   const [rank, setRank] = useState<RankingRow | null | undefined>(undefined);
 
@@ -76,7 +79,7 @@ export function PlayerProfile({ tour, id, known, titles, onTournament }: Props) 
             {titles.map((t) => (
               <button className="row" key={t.eventId} onClick={() => onTournament(t)}>
                 <span className="row-leading">
-                  <span className="tier-dot" style={{ background: tierInfo(t.tier).color }} />
+                  <Marker tier={t.tier} color={color} />
                 </span>
                 <span className="row-text">
                   <span className="row-title">{t.name}</span>

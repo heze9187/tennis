@@ -22,6 +22,11 @@ export const ChevronLeft = ({ size = 18, className }: P) => (
     <path d="M15 5l-7 7 7 7" />
   </svg>
 );
+export const ChevronDown = ({ size = 12, className }: P) => (
+  <svg {...base(size)} className={className} strokeWidth={2.5}>
+    <path d="M5 9l7 7 7-7" />
+  </svg>
+);
 export const Close = ({ size = 14, className }: P) => (
   <svg {...base(size)} className={className} strokeWidth={2.5}>
     <path d="M6 6l12 12M18 6L6 18" />

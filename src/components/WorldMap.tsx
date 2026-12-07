@@ -6,7 +6,14 @@ import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
 import { feature, mesh } from "topojson-client";
 import world from "world-atlas/countries-110m.json";
 import type { Status, Tour, Tournament } from "../lib/types";
-import { tierInfo, fmtRange } from "../lib/season";
+import { tierInfo, fmtRange, OTHER_COLOR, TIERS, type PlayerColor } from "../lib/season";
+import { Marker, shapePath } from "./Marker";
+import { ChevronDown } from "./Icons";
+
+const LEGEND_W = 232;
+
+/** Every pin is the same size; the tier is told by its shape. */
+const PIN_R = 5.5;
 
 const REGIONS: { id: string; label: string; center: [number, number]; k: number }[] = [
   { id: "world", label: "World", center: [10, 18], k: 1 },
@@ -22,11 +29,15 @@ interface Props {
   tournaments: Pt[];
   selected: string | null;
   onSelect: (t: Tournament) => void;
+  /** Leading champions and their colours; other champions are grey. */
+  players: PlayerColor[];
+  /** Player whose titles stand out (from the profile being viewed). */
+  focusPlayer: string | null;
   /** Space covered by floating UI, so the world is framed in what is left. */
   insets: { left: number; bottom: number; top: number };
 }
 
-export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Props) {
+export function WorldMap({ tour, tournaments, selected, onSelect, insets, players, focusPlayer }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>(null);
@@ -35,6 +46,29 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
   const k = tf.k;
   const [hover, setHover] = useState<{ t: Pt; x: number; y: number } | null>(null);
   const [region, setRegion] = useState("world");
+  const [legendFocus, setLegendFocus] = useState<string | null>(null);
+  const [legendOpen, setLegendOpen] = useState(() => window.innerWidth > 760);
+  // On wide screens the open legend gets its own strip, so it hides no pins.
+  const right = size.w > 760 && legendOpen && players.length ? LEGEND_W + 16 : 0;
+  useEffect(() => setLegendFocus(null), [tour]);
+  const [legendHover, setLegendHover] = useState<string | null>(null);
+  const focus = legendFocus ?? legendHover ?? focusPlayer;
+
+  const colorOf = useMemo(() => new Map(players.map((p) => [p.id, p.color])), [players]);
+  // A dot takes its champion's colour once the final is played; until then it is a hollow ring.
+  const dotColor = (t: Pt) =>
+    t.status === "completed" && t.champion ? colorOf.get(t.champion.id) ?? OTHER_COLOR : null;
+  // Titles each legend player has won by the timeline date.
+  const wonSoFar = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tournaments)
+      if (t.status === "completed" && t.champion) m.set(t.champion.id, (m.get(t.champion.id) ?? 0) + 1);
+    return m;
+  }, [tournaments]);
+  const othersSoFar = useMemo(
+    () => [...wonSoFar].filter(([id]) => !colorOf.has(id)).reduce((n, [, c]) => n + c, 0),
+    [wonSoFar, colorOf],
+  );
 
   useLayoutEffect(() => {
     const el = wrapRef.current!;
@@ -56,11 +90,11 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
     return geoNaturalEarth1().fitExtent(
       [
         [left + pad, insets.top + pad],
-        [size.w - pad, size.h - insets.bottom - pad],
+        [size.w - right - pad, size.h - insets.bottom - pad],
       ],
       frame,
     );
-  }, [size, insets.left, insets.bottom, insets.top]);
+  }, [size, insets.left, insets.bottom, insets.top, right]);
   const path = useMemo(() => geoPath(projection), [projection]);
 
   const { land, borders } = useMemo(() => {
@@ -101,7 +135,8 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
     const r = REGIONS.find((x) => x.id === id)!;
     setRegion(id);
     const [x, y] = projection(r.center)!;
-    const cx = (size.w > 760 ? insets.left : 0) + (size.w - (size.w > 760 ? insets.left : 0)) / 2;
+    const left = size.w > 760 ? insets.left : 0;
+    const cx = left + (size.w - right - left) / 2;
     const cy = insets.top + (size.h - insets.bottom - insets.top) / 2;
     const t =
       id === "world" ? zoomIdentity : zoomIdentity.translate(cx, cy).scale(r.k).translate(-x, -y);
@@ -154,7 +189,7 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
       if (sx < 0 || sy < 0 || sx > size.w || sy > size.h) continue;
       const text = isSel || live ? t.name : t.city;
       const w = text.length * (isSel || live ? 6.8 : 6.2) + 6;
-      const r = tierInfo(t.tier).r * grow;
+      const r = PIN_R * 1.3 * grow;
       const box: [number, number, number, number] = [sx - w / 2, sy + r + 2, sx + w / 2, sy + r + 18];
       const hit = boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
       if (hit && !isSel) continue;
@@ -185,14 +220,15 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
         </g>
         <g>
           {pins.map(({ t, sx, sy }) => {
-            const info = tierInfo(t.tier);
             const live = t.status === "live";
-            const r = info.r * (live ? 1.2 : 1) * grow;
+            const r = PIN_R * (live ? 1.2 : 1) * grow;
             const isSel = selected === t.eventId;
+            const color = dotColor(t);
+            const dimmed = !!focus && t.champion?.id !== focus && !isSel;
             return (
               <g
                 key={t.eventId}
-                className={`pin ${t.status} ${isSel ? "selected" : ""}`}
+                className={`pin ${t.status} ${isSel ? "selected" : ""} ${dimmed ? "dimmed" : ""}`}
                 transform={`translate(${sx},${sy})`}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -203,15 +239,22 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
                 onMouseLeave={() => setHover(null)}
                 tabIndex={0}
                 role="button"
-                aria-label={`${t.name}, ${t.city}${live ? ", live now" : ""}`}
+                aria-label={`${t.name}, ${t.city}${live ? ", live now" : ""}${color ? `, won by ${t.champion!.name}` : ""}`}
                 onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(t)}
               >
                 <circle r={Math.max(r + 6, 11)} fill="transparent" />
                 {live && <circle r={r} className="pulse" strokeWidth={1.5} />}
-                {isSel && <circle r={r + 5} className="halo" style={{ fill: info.color }} />}
-                <circle r={r} fill={info.color} className="dot-core" strokeWidth={isSel ? 2.5 : 1.5} filter="url(#pin-shadow)" />
+                {isSel && <circle r={r + 7} className="halo" style={{ fill: color ?? "var(--label-2)" }} />}
+                <path
+                  d={shapePath(t.tier, color ? r : r - 0.75)}
+                  fill={color ?? undefined}
+                  className={color ? "dot-core" : "dot-open"}
+                  strokeWidth={isSel ? 2.5 : 1.5}
+                  strokeLinejoin="round"
+                  filter="url(#pin-shadow)"
+                />
                 {labels.has(t.eventId) && (
-                  <text y={r + 13} fontSize={isSel || live ? 12 : 11} strokeWidth={3} className={`pin-label ${live ? "live" : ""} ${isSel ? "sel" : ""}`}>
+                  <text y={r + 15} fontSize={isSel || live ? 12 : 11} strokeWidth={3} className={`pin-label ${live ? "live" : ""} ${isSel ? "sel" : ""}`}>
                     {isSel || live ? t.name : t.city}
                   </text>
                 )}
@@ -234,10 +277,68 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
         ))}
       </div>
 
+      {players.length > 0 && (
+        <div
+          className={`legend glass ${legendOpen ? "open" : ""}`}
+          aria-label="Map key"
+          style={{ top: insets.top + 16, width: legendOpen ? LEGEND_W : undefined }}
+        >
+          <button className="legend-toggle" aria-expanded={legendOpen} onClick={() => setLegendOpen((o) => !o)}>
+            Champions
+            <ChevronDown className="legend-chevron" />
+          </button>
+          {legendOpen && (
+          <>
+          <ul>
+            {players.map((p) => {
+              const won = wonSoFar.get(p.id) ?? 0;
+              return (
+                <li key={p.id}>
+                  <button
+                    className={`${focus === p.id ? "on" : ""} ${won === 0 ? "none" : ""}`}
+                    aria-pressed={legendFocus === p.id}
+                    onClick={() => setLegendFocus((f) => (f === p.id ? null : p.id))}
+                    onMouseEnter={() => !legendFocus && setLegendHover(p.id)}
+                    onMouseLeave={() => setLegendHover(null)}
+                  >
+                    <span className="tier-dot" style={{ background: p.color }} />
+                    <span className="legend-name">{p.name}</span>
+                    <span className="legend-count">{won}</span>
+                  </button>
+                </li>
+              );
+            })}
+            <li>
+              <span className="legend-other">
+                <span className="tier-dot" style={{ background: OTHER_COLOR }} />
+                <span className="legend-name">Other champions</span>
+                <span className="legend-count">{othersSoFar}</span>
+              </span>
+            </li>
+            <li>
+              <span className="legend-other">
+                <span className="tier-dot open" />
+                <span className="legend-name">Not yet played</span>
+              </span>
+            </li>
+          </ul>
+          <p className="legend-title tiers">Tournament</p>
+          <ul className="legend-tiers">
+            {TIERS.map((x) => (
+              <li key={x.id} className="legend-other">
+                <Marker tier={x.id} color="var(--label-2)" size={14} />
+                <span className="legend-name">{x.label(tour)}</span>
+              </li>
+            ))}
+          </ul>
+          </>
+          )}
+        </div>
+      )}
+
       {hover && (
         <div className="tooltip glass" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           <div className="tt-eyebrow">
-            <span className="tier-dot" style={{ background: tierInfo(hover.t.tier).color }} />
             {tierInfo(hover.t.tier).label(tour)}
           </div>
           <div className="tt-name">{hover.t.name}</div>
@@ -245,7 +346,9 @@ export function WorldMap({ tour, tournaments, selected, onSelect, insets }: Prop
             {hover.t.city} · {fmtRange(hover.t)}
           </div>
           {hover.t.status === "completed" && hover.t.champion && (
-            <div className="tt-foot">Won by {hover.t.champion.name}</div>
+            <div className="tt-foot">
+              <span className="tier-dot" style={{ background: dotColor(hover.t) ?? OTHER_COLOR }} /> Won by {hover.t.champion.name}
+            </div>
           )}
           {hover.t.status === "live" && <div className="tt-foot live">Live now</div>}
         </div>
