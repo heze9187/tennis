@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchAthlete, fetchRankings } from "../lib/espn";
+import { fetchAthlete, fetchCareerTitles, fetchRankings } from "../lib/espn";
 import type { Athlete, PlayerRef, RankingRow, Tour, Tournament } from "../lib/types";
 import { tierInfo } from "../lib/season";
 import { Marker } from "./Marker";
@@ -20,10 +20,16 @@ interface Props {
 export function PlayerProfile({ tour, id, known, titles, color, onTournament }: Props) {
   const [a, setA] = useState<Athlete | null>(null);
   const [rank, setRank] = useState<RankingRow | null | undefined>(undefined);
+  // undefined while loading, null when ESPN has no figure.
+  const [career, setCareer] = useState<number | null | undefined>(undefined);
 
   useEffect(() => {
     setA(null);
     setRank(undefined);
+    setCareer(undefined);
+    fetchCareerTitles(tour, id)
+      .then((n) => setCareer(n))
+      .catch(() => setCareer(null));
     fetchAthlete(tour, id).then(setA).catch(() => setA(null));
     fetchRankings(tour)
       .then((r) => setRank(r.get(id) ?? null))
@@ -55,7 +61,12 @@ export function PlayerProfile({ tour, id, known, titles, color, onTournament }: 
       <div className="stats">
         <Stat label="Ranking" value={rank === undefined ? "…" : rank ? `#${rank.rank}` : "—"} accent />
         <Stat label="Points" value={rank === undefined ? "…" : rank ? rank.points.toLocaleString() : "—"} />
-        <Stat label="Titles" value={String(titles.length)} />
+        <Stat label="Season Titles" value={String(titles.length)} />
+        <Stat
+          label="Career Titles"
+          // ESPN can lag a just-finished final, so never show fewer than this season's count.
+          value={career === undefined ? "…" : career === null ? "—" : String(Math.max(career, titles.length))}
+        />
       </div>
 
       {facts.length > 0 && (

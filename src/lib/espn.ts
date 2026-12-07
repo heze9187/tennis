@@ -236,6 +236,25 @@ export function fetchAthlete(tour: Tour, id: string): Promise<Athlete> {
   return athleteCache.get(key)!;
 }
 
+const careerCache = new Map<string, Promise<number | null>>();
+
+/** Career singles titles, from ESPN's athlete statistics; null when not reported. */
+export function fetchCareerTitles(tour: Tour, id: string): Promise<number | null> {
+  const key = `${tour}:${id}`;
+  if (!careerCache.has(key)) {
+    careerCache.set(
+      key,
+      getJson(`${CORE}/${tour}/athletes/${id}/statistics`).then((d: any) => {
+        for (const c of d.splits?.categories ?? [])
+          for (const s of c.stats ?? []) if (s.name === "singlesTitles" && s.value != null) return Number(s.value);
+        return null;
+      }),
+    );
+    careerCache.get(key)!.catch(() => careerCache.delete(key));
+  }
+  return careerCache.get(key)!;
+}
+
 export const headshotUrl = (id: string) => `${HEADSHOT}/${id}.png`;
 
 const rankingCache = new Map<Tour, Promise<Map<string, RankingRow>>>();
